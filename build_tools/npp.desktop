@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Notepad++
+GenericName=Text Editor
+GenericName[zh_CN]=文本编辑器
+Comment=Cross-platform Notepad++ implementation in Python + Qt6
+Comment[zh_CN]=用 Python + Qt6 编写的跨平台记事本实现
+Exec=npp %F
+Icon=npp
+Terminal=false
+Categories=Utility;TextEditor;Development;
+MimeType=text/plain;inode/directory;
+StartupNotify=true
+Keywords=editor;text;notepad;code;

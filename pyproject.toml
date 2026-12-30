@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "notepad-plus-plus"
+version = "0.1.0"
+description = "Cross-platform Notepad++ implementation in Python + Qt6 (PyQt6 + QScintilla)"
+requires-python = ">=3.11"
+license = { text = "GPL-3.0-or-later" }
+dependencies = [
+    "PyQt6>=6.12",
+    "PyQt6-QScintilla>=2.14.1",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-qt>=4",
+]
+# Optional: Tools > Crypto (AES-256-CBC encrypt/decrypt). Without it the AES
+# menu items are hidden; ROT13 / XOR / Hex remain available.
+crypto = [
+    "cryptography>=42",
+]
+
+[project.scripts]
+npp = "npp.app:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["npp*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,11 @@
+PyQt6>=6.12
+PyQt6-QScintilla>=2.14.1
+requests>=2.31
+# optional (Tools > AI): official SDKs for the OpenAI / Anthropic protocols.
+# Without them the app falls back to the requests-based client (chat and
+# anthropic-messages protocols only; the Responses protocol needs `openai`).
+# pip install openai anthropic
+# optional (Tools > Crypto): AES-256-CBC encrypt/decrypt (Tools menu hides the
+# AES items when absent; ROT13 / XOR / Hex stay available).
+# pip install cryptography
+# (or: pip install -e .[crypto])

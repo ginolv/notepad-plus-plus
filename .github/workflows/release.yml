@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, label: linux }
+          - { os: macos-latest, label: macos }
+          - { os: windows-latest, label: windows }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install Qt runtime libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl1 libegl1 libxkbcommon0 libglib2.0-0 libdbus-1-3 \
+            rpm
+
+      - name: Install project
+        run: pip install -e ".[dev]" pyinstaller
+
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest tests/ -q
+
+      - name: Read version
+        id: version
+        run: echo "value=$(python -c 'import npp; print(npp.__version__)')" >> "$GITHUB_OUTPUT"
+
+      - name: Build onedir (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: make release
+
+      - name: Build onedir (Windows)
+        if: runner.os == 'Windows'
+        run: python build_tools/tools/run_pyinstaller.py --noconfirm --clean build_tools/npp.spec
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          make release-deb
+          make release-rpm
+          make release-appimage
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: make release-dmg
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '& "$env:GITHUB_WORKSPACE\build_tools\windows\build-msi.ps1"'
+
+      - name: Archive portable bundle (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          arch=$(uname -m)
+          os=$( [ "$RUNNER_OS" = "macOS" ] && echo darwin || echo linux )
+          tar -C dist -czf "dist/notepad-plus-plus-${{ steps.version.outputs.value }}-${os}-${arch}.tar.gz" notepad-plus-plus
+
+      - name: Archive portable bundle (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x86_64' }
+          Compress-Archive -Path "dist/notepad-plus-plus" -DestinationPath "dist/notepad-plus-plus-${{ steps.version.outputs.value }}-windows-$arch.zip"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: notepad-plus-plus-${{ steps.version.outputs.value }}-${{ matrix.label }}
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+            dist/*.dmg
+            dist/*.msi
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+          include-hidden-files: true
+
+  release:
+    name: GitHub release
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          mkdir -p dist
+          find artifacts -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \
+            -o -name '*.dmg' -o -name '*.msi' -o -name '*.tar.gz' -o -name '*.zip' \) \
+            -exec cp -v {} dist/ \;
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF#refs/tags/}" \
+            --title "notepad-plus-plus ${GITHUB_REF#refs/tags/}" \
+            --notes "Release build for this tag (Linux / macOS / Windows)." \
+            dist/*
